@@ -1,66 +1,88 @@
 # Image processing servers benchmark
 
-This repository contains the code used to benchmark the performance of different image processing servers. The servers tested are:
+This repository contains the setup and scripts used to benchmark image processing servers. The servers tested are:
 
+* imagor
 * imgproxy
 * thumbor
-* imagor
 
 > [!NOTE]
-> If you aren't interested in running the benchmarks yourself, see the [benchmark docs](https://docs.imagor.net/benchmarks) for the summary and charts. The latest committed summaries currently cover the 2026-05-28 AWS rerun, and are available in the [results](results) directory.
+> For charts and analysis, see the [imagor benchmark docs](https://docs.imagor.net/benchmarks). The latest committed summaries cover the 2026-12-11 AWS EC2 rerun (`imagor 1.10.8`, `imgproxy 4.0.27`, `thumbor 7.8.0`) in the [results](results) directory.
+
+## Latest results (2026-12-11)
+
+Detached AWS EC2 runs in `ap-southeast-1`, `512x512` resize, `2 VUs`, `5m`, `10s` warmup (`0.00%` error rate across all 24 runs). Full k6 output summaries live in [results/x86_64.md](results/x86_64.md) and [results/arm64.md](results/arm64.md).
+
+### AWS `c7i.large` (`x86_64`)
+
+| Format | `imagor 1.10.8` | `imgproxy 4.0.27` | `thumbor 7.8.0` |
+| --- | ---: | ---: | ---: |
+| JPEG | 103.62 req/s | 82.92 req/s | 59.02 req/s |
+| PNG | 19.61 req/s | 17.40 req/s | 10.12 req/s |
+| WebP | 29.45 req/s | 24.11 req/s | 16.60 req/s |
+| AVIF | 18.85 req/s | 17.89 req/s | 14.17 req/s |
+
+### AWS `c7g.large` (`arm64`)
+
+| Format | `imagor 1.10.8` | `imgproxy 4.0.27` | `thumbor 7.8.0` |
+| --- | ---: | ---: | ---: |
+| JPEG | 81.49 req/s | 67.42 req/s | 59.50 req/s |
+| PNG | 23.96 req/s | 21.32 req/s | 12.25 req/s |
+| WebP | 30.65 req/s | 25.60 req/s | 20.02 req/s |
+| AVIF | 19.68 req/s | 20.36 req/s | 14.66 req/s |
 
 ## Running the benchmarks
 
-We strongly recommend running the benchmarks on a separate machine purposed for the benchmarks only. C-type AWS EC2 instances are a good choice for this as they provide dedicated CPU resources.
+Run the benchmarks on a dedicated machine. Compute-optimized AWS EC2 instances (`c7i.large`, `c7g.large`) provide dedicated CPU resources.
 
 ### Running the benchmarks on AWS EC2
 
-1. Use CloudFormation to create a new stack with the [cloudformation.yml](cloudformation.yml) template. This will create a new EC2 instance and prepare everything for the benchmark.
-2. Run the benchmark with the following command:
+1. Create a CloudFormation stack with [cloudformation.yml](cloudformation.yml). The template provisions an EC2 instance and prepares the benchmark dataset.
+2. Run a benchmark over SSH:
 
     ```bash
     ssh ubuntu@<instance-ip> -t "cd ~/benchmark; make bench-<tool> FORMAT=<format>"
     ```
 
-    Replace `<instance-ip>` with the public IP of the EC2 instance (can be found in the CloudFormation stack outputs), `<tool>` with the tool you want to benchmark (`imgproxy`, `thumbor`, or `imagor`), and `<format>` with the image format you want to benchmark (`jpeg`, `png`, `webp`, or `avif`).
+    Replace `<instance-ip>` with the instance public IP from the CloudFormation stack outputs, `<tool>` with `imagor`, `imgproxy`, or `thumbor`, and `<format>` with `jpeg`, `png`, `webp`, or `avif`.
 
-    For example, to run the benchmark for imgproxy with JPEG images, you would run:
+    For example, to benchmark imagor with JPEG images:
 
     ```bash
-    ssh ubuntu@<instance-ip> -t "cd ~/benchmark; make bench-imgproxy FORMAT=jpeg"
+    ssh ubuntu@<instance-ip> -t "cd ~/benchmark; make bench-imagor FORMAT=jpeg"
     ```
 
 ### Running the benchmarks locally
 
-1. You should have Docker installed on your machine. Also, to prepare the dataset, you need to have `curl`, `unzip`, and `vips` installed.
+1. Install Docker along with `curl`, `unzip`, and `vips` (needed to prepare the dataset).
 2. Clone this repository and `cd` into it.
-3. Run the following command to prepare the dataset:
+3. Prepare the dataset:
 
     ```bash
     make prepare-dataset
     ```
-4. Run the benchmark with the following command:
+4. Run a benchmark:
 
     ```bash
     make bench-<tool> FORMAT=<format>
     ```
 
-    Replace `<tool>` with the tool you want to benchmark (`imgproxy`, `thumbor`, or `imagor`), and `<format>` with the image format you want to benchmark (`jpeg`, `png`, `webp`, or `avif`).
+    Replace `<tool>` with `imagor`, `imgproxy`, or `thumbor`, and `<format>` with `jpeg`, `png`, `webp`, or `avif`.
 
-    For example, to run the benchmark for imgproxy with JPEG images, you would run:
+    For example, to benchmark imagor with JPEG images:
 
     ```bash
-    make bench-imgproxy FORMAT=jpeg
+    make bench-imagor FORMAT=jpeg
     ```
 
-    You can also override the benchmark duration and output size from the command line:
+    Override the duration and output dimensions from the command line:
 
     ```bash
     make bench-imagor FORMAT=avif DURATION=30s WIDTH=512 HEIGHT=512
     ```
 
-    To benchmark a locally built imagor image instead of the default published tag:
+    Benchmark a specific or locally built imagor image instead of the default tag:
 
     ```bash
-    IMAGOR_IMAGE=imagor:r10-local make bench-imagor FORMAT=avif DURATION=30s
+    IMAGOR_IMAGE=shumc/imagor:1.10.8 make bench-imagor FORMAT=avif DURATION=30s
     ```
